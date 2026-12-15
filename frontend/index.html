@@ -1,0 +1,399 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CardioEdge Monitor</title>
+  <style>
+    :root {
+      --ink: #17212b;
+      --muted: #687681;
+      --line: #dfe6ea;
+      --paper: #f4f7f6;
+      --panel: #ffffff;
+      --green: #177f66;
+      --green-soft: #dcefe8;
+      --red: #c74a43;
+      --red-soft: #f7e4e2;
+      --yellow: #e7ad3d;
+      --blue: #2f6f91;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      color: var(--ink);
+      background:
+        linear-gradient(rgba(23,33,43,.025) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(23,33,43,.025) 1px, transparent 1px),
+        var(--paper);
+      background-size: 24px 24px;
+      font-family: "Segoe UI", Tahoma, sans-serif;
+    }
+    button, select { font: inherit; }
+    .shell { min-height: 100vh; display: grid; grid-template-columns: 220px 1fr; }
+    aside {
+      background: #15231f;
+      color: white;
+      padding: 24px 18px;
+      border-right: 1px solid #263a34;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 750; font-size: 18px; }
+    .brandmark { width: 34px; height: 34px; display: grid; place-items: center; border: 1px solid #70b39e; border-radius: 50%; color: #9fd4c2; }
+    nav { margin-top: 34px; display: grid; gap: 6px; }
+    .nav-item { color: #bdccc6; text-decoration: none; padding: 11px 12px; border-radius: 6px; }
+    .nav-item.active { background: #263a34; color: white; }
+    .status { position: absolute; bottom: 24px; color: #a9bab3; font-size: 12px; }
+    main { min-width: 0; }
+    header { height: 74px; display: flex; align-items: center; justify-content: space-between; padding: 0 30px; background: rgba(255,255,255,.92); border-bottom: 1px solid var(--line); }
+    h1 { margin: 0; max-width: 760px; font-family: Georgia, "Times New Roman", serif; font-size: clamp(20px, 2.1vw, 29px); line-height: 1.12; letter-spacing: 0; }
+    .header-actions { display: flex; gap: 8px; align-items: center; }
+    .live { display: flex; gap: 7px; align-items: center; color: var(--muted); font-size: 13px; }
+    .live-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 4px var(--green-soft); }
+    .content { max-width: 1400px; margin: 0 auto; padding: 24px 30px 40px; }
+    .toolbar { display: flex; align-items: end; justify-content: space-between; gap: 16px; margin-bottom: 16px; }
+    .toolbar-controls { display: flex; gap: 8px; align-items: end; }
+    label { display: grid; gap: 5px; color: var(--muted); font-size: 12px; font-weight: 700; }
+    select, input { height: 38px; border: 1px solid var(--line); border-radius: 6px; background: white; color: var(--ink); padding: 0 10px; }
+    button { height: 38px; border: 0; border-radius: 6px; background: var(--green); color: white; padding: 0 14px; font-weight: 700; cursor: pointer; }
+    button.secondary { background: white; color: var(--ink); border: 1px solid var(--line); }
+    button:disabled { opacity: .55; cursor: wait; }
+    .grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 14px; }
+    .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; min-width: 0; }
+    .panel-head { min-height: 50px; display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+    .panel-head h2 { margin: 0; font-size: 14px; }
+    .metrics { grid-column: span 12; display: grid; grid-template-columns: repeat(4, 1fr); }
+    .metric { padding: 16px; border-right: 1px solid var(--line); }
+    .metric:last-child { border-right: 0; }
+    .metric-label { color: var(--muted); font-size: 12px; margin-bottom: 7px; }
+    .metric-value { font-size: 24px; font-family: Georgia, "Times New Roman", serif; font-variant-numeric: tabular-nums; }
+    .stream { grid-column: span 8; }
+    .risk { grid-column: span 4; }
+    .table-wrap { overflow: auto; max-height: 410px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th { position: sticky; top: 0; z-index: 1; background: #f8faf9; text-align: left; color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
+    th, td { padding: 10px 14px; border-bottom: 1px solid #edf1ef; }
+    td.num { font-variant-numeric: tabular-nums; }
+    .pill { display: inline-block; border-radius: 999px; padding: 4px 7px; font-size: 11px; font-weight: 800; }
+    .pill.normal { background: var(--green-soft); color: #14664f; }
+    .pill.anomaly { background: var(--red-soft); color: #96352f; }
+    .pill.high { background: var(--red-soft); color: #96352f; }
+    .pill.moderate { background: #f8edc9; color: #8a6416; }
+    .pill.low { background: var(--green-soft); color: #14664f; }
+    .risk-body { padding: 18px; }
+    .heart-stage { position: relative; height: 174px; margin-bottom: 14px; overflow: hidden; border-radius: 7px; background: radial-gradient(circle at 50% 42%, #eef8f4 0, #edf4f1 38%, #e5eeea 100%); border: 1px solid #dce7e2; perspective: 700px; }
+    .heart-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: .7; }
+    .heart-orbit { position: absolute; left: 50%; top: 38%; width: 92px; height: 92px; transform: translate(-50%, -50%) rotateX(58deg); border: 1px solid rgba(23,127,102,.28); border-radius: 50%; box-shadow: 0 12px 24px rgba(23,127,102,.12); }
+    .heart-orbit::after { content: ""; position: absolute; inset: 9px; border: 1px dashed rgba(23,127,102,.34); border-radius: 50%; animation: orbitSpin 9s linear infinite; }
+    .heart-core { position: absolute; left: 50%; top: 38%; width: 44px; height: 44px; transform: translate(-50%, -50%) rotate(-45deg); transform-origin: center; background: linear-gradient(135deg, #ff9b91 0%, #c74a43 48%, #8f2f2b 100%); border-radius: 8px 6px 8px 8px; box-shadow: -8px 12px 18px rgba(143,47,43,.22), inset 5px 5px 8px rgba(255,255,255,.28); animation: heartBeat 1.2s ease-in-out infinite; }
+    .heart-core::before, .heart-core::after { content: ""; position: absolute; width: 44px; height: 44px; background: inherit; border-radius: 50%; }
+    .heart-core::before { top: -22px; left: 0; }
+    .heart-core::after { top: 0; left: 22px; }
+    .heart-label { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); color: #526b62; font-size: 10px; font-weight: 800; letter-spacing: .08em; white-space: nowrap; }
+    @keyframes heartBeat { 0%,100% { scale: 1; filter: brightness(1); } 12% { scale: 1.12; filter: brightness(1.12); } 24% { scale: 1.02; } 36% { scale: 1.1; } }
+    @keyframes orbitSpin { to { transform: rotate(360deg); } }
+    .risk-score { border-left: 5px solid var(--green); padding: 12px 14px; margin-bottom: 16px; background: #f7faf8; }
+    .risk-score strong { display: block; margin-top: 5px; font-size: 22px; }
+    .risk-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .risk-stat { border: 1px solid var(--line); border-radius: 6px; padding: 10px; }
+    .risk-stat span { display: block; color: var(--muted); font-size: 11px; }
+    .risk-stat strong { display: block; margin-top: 4px; }
+    .analysis { grid-column: span 12; }
+    .analysis-body { display: grid; grid-template-columns: 1fr 320px; min-height: 260px; }
+    .plot-area { display: grid; place-items: center; padding: 12px; background: #fafbfa; }
+    .plot-area img { max-width: 100%; max-height: 360px; object-fit: contain; }
+    .empty { color: var(--muted); text-align: center; font-size: 13px; }
+    .analysis-summary { border-left: 1px solid var(--line); padding: 16px; }
+    .upload-bar { display: flex; align-items: center; gap: 8px; }
+    .upload-zone { grid-column: span 12; min-height: 84px; border: 1px dashed #90aaa0; border-radius: 8px; background: #f8fbfa; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 16px; }
+    .upload-zone.dragging { border-color: var(--green); background: var(--green-soft); }
+    .upload-copy strong { display: block; margin-bottom: 4px; }
+    .upload-copy span { color: var(--muted); font-size: 12px; }
+    #uploadFile { display: none; }
+    .processing-list { grid-column: span 12; display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; padding: 10px 16px; border-top: 1px solid var(--line); }
+    .processing-step { min-height: 56px; border: 1px solid var(--line); border-radius: 6px; padding: 9px; color: var(--muted); font-size: 11px; background: #fafbfa; }
+    .processing-step.done { border-color: #b8d8cb; background: #eff7f3; color: #276751; }
+    .processing-step strong { display: block; color: inherit; margin-bottom: 4px; }
+    .analysis-beats { grid-column: span 12; border-top: 1px solid var(--line); }
+    .analysis-summary dl { margin: 0; }
+    .analysis-summary div { display: flex; justify-content: space-between; padding: 9px 0; border-bottom: 1px solid #edf1ef; }
+    .analysis-summary dt { color: var(--muted); }
+    .analysis-summary dd { margin: 0; font-weight: 750; }
+    .disclaimer { grid-column: span 12; color: var(--muted); font-size: 12px; line-height: 1.5; padding: 4px 2px; }
+    @media (max-width: 900px) {
+      .shell { grid-template-columns: 1fr; }
+      aside { display: none; }
+      header { padding: 0 16px; }
+      .content { padding: 18px 16px 32px; }
+      .metrics { grid-template-columns: 1fr 1fr; }
+      .metric:nth-child(2) { border-right: 0; }
+      .metric:nth-child(-n+2) { border-bottom: 1px solid var(--line); }
+      .stream, .risk, .analysis { grid-column: span 12; }
+      .analysis-body { grid-template-columns: 1fr; }
+      .analysis-summary { border-left: 0; border-top: 1px solid var(--line); }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <aside>
+      <div class="brand"><div class="brandmark">CE</div> CardioEdge Lab</div>
+      <nav><a class="nav-item active" href="#">Monitor</a><a class="nav-item" href="#analysis">Image Analysis</a><a class="nav-item" href="#evaluation">Evaluation</a></nav>
+      <div class="status">Local research prototype</div>
+    </aside>
+    <main>
+      <header><h1>Real-Time ECG Anomaly Detection using TinyML</h1><div class="header-actions"><div class="live"><span class="live-dot"></span>Pipeline online</div></div></header>
+      <div class="content">
+        <div class="toolbar">
+          <div><strong>Live hybrid inference</strong><div style="color:var(--muted);font-size:12px;margin-top:3px">Synthetic wearable stream</div></div>
+          <div class="toolbar-controls">
+            <label>Beats<select id="beatCount"><option>15</option><option>30</option><option>50</option></select></label>
+            <button id="runStream">Run stream</button>
+          </div>
+        </div>
+
+        <div class="grid">
+          <section class="panel metrics" id="evaluation">
+            <div class="metric"><div class="metric-label">Hybrid accuracy</div><div class="metric-value" id="hybridAccuracy">-</div></div>
+            <div class="metric"><div class="metric-label">Cloud-only accuracy</div><div class="metric-value" id="cloudAccuracy">-</div></div>
+            <div class="metric"><div class="metric-label">Average latency</div><div class="metric-value" id="hybridLatency">-</div></div>
+            <div class="metric"><div class="metric-label">Data transmitted</div><div class="metric-value" id="transmitted">-</div></div>
+          </section>
+
+          <section class="panel stream">
+            <div class="panel-head"><h2>Beat stream</h2><button class="secondary" id="runEvaluation">Run 1,000-beat evaluation</button></div>
+            <div class="table-wrap"><table><thead><tr><th>Beat</th><th>Verdict</th><th>Route</th><th>Latency</th><th>Pattern</th></tr></thead><tbody id="streamRows"><tr><td colspan="5" class="empty">Run the stream to inspect predictions.</td></tr></tbody></table></div>
+          </section>
+
+          <section class="panel risk">
+            <div class="panel-head"><h2>Routing summary</h2></div>
+            <div class="risk-body">
+              <div class="heart-stage" aria-label="3D heart and ECG visualization">
+                <canvas id="ecgCanvas"></canvas>
+                <div class="heart-orbit"></div>
+                <div class="heart-core"></div>
+                <div class="heart-label">EDGE-CLOUD HEART MONITOR</div>
+              </div>
+              <div class="risk-score" id="riskScore">Local routing<p style="margin:5px 0 0;color:var(--muted);font-size:12px">Waiting for stream</p></div>
+              <div class="risk-stats"><div class="risk-stat"><span>Edge-only</span><strong id="edgeCount">-</strong></div><div class="risk-stat"><span>Cloud escalations</span><strong id="cloudCount">-</strong></div></div>
+            </div>
+          </section>
+
+          <section class="panel analysis" id="analysis">
+            <div class="panel-head"><h2>ECG image analysis</h2><div class="toolbar-controls"><label>Sample<select id="sampleSelect"><option>Loading...</option></select></label><button id="analyzeImage" class="secondary">Analyze sample</button></div></div>
+            <div class="upload-zone" id="uploadZone">
+              <div class="upload-copy"><strong>Upload your ECG strip</strong><span>PNG or JPG, up to 10 MB. Use a clear, high-contrast image with at least 2-3 beats.</span></div>
+              <div class="upload-bar"><input id="uploadFile" type="file" accept="image/png,image/jpeg"><button id="chooseUpload" type="button">Choose image</button></div>
+            </div>
+            <div class="analysis-body">
+              <div class="plot-area" id="plotArea"><div class="empty">Upload an ECG image or choose a sample to analyze.</div></div>
+              <div class="analysis-summary" id="analysisSummary"><div class="empty">No image analyzed</div></div>
+            </div>
+            <div class="processing-list" id="processingList"><div class="processing-step"><strong>1. Upload</strong>Waiting for image</div><div class="processing-step"><strong>2. Trace</strong>Not started</div><div class="processing-step"><strong>3. Segmentation</strong>Not started</div><div class="processing-step"><strong>4. Inference</strong>Not started</div><div class="processing-step"><strong>5. Report</strong>Not started</div></div>
+            <div class="analysis-beats table-wrap"><table><thead><tr><th>Beat</th><th>Verdict</th><th>Confidence</th><th>Route</th><th>Latency</th><th>Risk</th></tr></thead><tbody id="analysisRows"><tr><td colspan="6" class="empty">No beat results yet.</td></tr></tbody></table></div>
+          </section>
+          <div class="disclaimer">This is a research and educational prototype. It is not a medical diagnosis and does not replace review by a qualified clinician.</div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    let ecgActivity = 0;
+
+    function startECGCanvas() {
+      const canvas = $('ecgCanvas');
+      const context = canvas.getContext('2d');
+
+      function draw() {
+        const rect = canvas.getBoundingClientRect();
+        const scale = window.devicePixelRatio || 1;
+        if (canvas.width !== Math.round(rect.width * scale) || canvas.height !== Math.round(rect.height * scale)) {
+          canvas.width = Math.round(rect.width * scale);
+          canvas.height = Math.round(rect.height * scale);
+        }
+
+        context.setTransform(scale, 0, 0, scale, 0, 0);
+        context.clearRect(0, 0, rect.width, rect.height);
+        context.beginPath();
+        const centerY = rect.height * 0.73;
+        const speed = ecgActivity ? 0.052 : 0.025;
+        ecgActivity *= 0.995;
+
+        for (let x = 0; x <= rect.width; x += 2) {
+          const waveX = x * 0.035 + performance.now() * speed;
+          const baseline = Math.sin(waveX) * 1.2;
+          const phase = ((waveX % 12) + 12) % 12;
+          let spike = 0;
+          if (phase > 5.2 && phase < 5.5) spike = -20 * (1 - Math.abs(phase - 5.35) / 0.15);
+          if (phase > 5.5 && phase < 5.75) spike = 7 * Math.sin((phase - 5.5) / 0.25 * Math.PI);
+          const y = centerY + baseline - spike;
+          if (x === 0) context.moveTo(x, y);
+          else context.lineTo(x, y);
+        }
+
+        context.strokeStyle = 'rgba(23, 127, 102, 0.72)';
+        context.lineWidth = 1.4;
+        context.stroke();
+        requestAnimationFrame(draw);
+      }
+
+      draw();
+    }
+
+    async function runStream() {
+      const button = $('runStream');
+      button.disabled = true;
+      button.textContent = 'Running...';
+      try {
+        const response = await fetch('/api/stream', {
+          method: 'POST', headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({count: Number($('beatCount').value)})
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || 'Stream failed');
+        ecgActivity = 1;
+        $('streamRows').innerHTML = data.beats.map(beat => `
+          <tr>
+            <td class="num">${String(beat.index).padStart(2, '0')}</td>
+            <td><span class="pill ${beat.verdict === 'ANOMALY' ? 'anomaly' : 'normal'}">${beat.verdict}</span></td>
+            <td>${beat.route}</td>
+            <td class="num">${beat.latency_ms.toFixed(1)} ms</td>
+            <td>${beat.kind}</td>
+          </tr>`).join('');
+        $('edgeCount').textContent = data.beats.length - data.transmitted_count;
+        $('cloudCount').textContent = data.transmitted_count;
+        $('riskScore').innerHTML = `${data.transmitted_percent.toFixed(1)}% escalated<p style="margin:5px 0 0;color:var(--muted);font-size:12px">${data.transmitted_count} of ${data.beats.length} beats left the device</p>`;
+        $('transmitted').textContent = `${data.transmitted_percent.toFixed(1)}%`;
+      } catch (error) {
+        alert(error.message);
+      } finally {
+        button.disabled = false;
+        button.textContent = 'Run stream';
+      }
+    }
+
+    async function runEvaluation() {
+      const button = $('runEvaluation');
+      button.disabled = true;
+      button.textContent = 'Evaluating...';
+      try {
+        const response = await fetch('/api/evaluate');
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || 'Evaluation failed');
+        $('hybridAccuracy').textContent = `${(data.hybrid.accuracy * 100).toFixed(1)}%`;
+        $('cloudAccuracy').textContent = `${(data.cloud.accuracy * 100).toFixed(1)}%`;
+        $('hybridLatency').textContent = `${data.hybrid.latency_ms.toFixed(1)} ms`;
+        $('transmitted').textContent = `${data.hybrid.transmitted_percent.toFixed(1)}%`;
+      } catch (error) {
+        alert(error.message);
+      } finally {
+        button.disabled = false;
+        button.textContent = 'Run 1,000-beat evaluation';
+      }
+    }
+
+    async function loadSamples() {
+      const response = await fetch('/api/samples');
+      const data = await response.json();
+      $('sampleSelect').innerHTML = data.samples.map(name => `<option value="${name}">${name}</option>`).join('');
+    }
+
+    function renderAnalysis(data) {
+      const isUploaded = data.image && data.image.startsWith('ecg_');
+      const stages = data.processing || [];
+      const stageTitles = ['Upload', 'Trace', 'Segmentation', 'Inference', 'Report'];
+      $('processingList').innerHTML = stageTitles.map((title, index) => `
+        <div class="processing-step ${index < stages.length ? 'done' : ''}"><strong>${index + 1}. ${title}</strong>${stages[index] || 'Not completed'}</div>
+      `).join('');
+      $('plotArea').innerHTML = data.plot ? `
+        ${isUploaded ? `<img src="/uploads/${encodeURIComponent(data.image)}" alt="Uploaded ECG image" style="max-height:150px;margin-right:12px">` : ''}
+        <img src="/results/${encodeURIComponent(data.plot)}" alt="Annotated ECG analysis">` : '<div class="empty">No beats detected.</div>';
+
+      const summary = data.summary;
+      $('analysisSummary').innerHTML = `
+        <span class="pill ${summary.overall_risk.toLowerCase()}">${summary.overall_risk} RISK INDICATOR</span>
+        <dl style="margin-top:12px">
+          <div><dt>Beats analyzed</dt><dd>${summary.beats}</dd></div>
+          <div><dt>Anomalies</dt><dd>${summary.anomaly_count} (${summary.anomaly_percent.toFixed(1)}%)</dd></div>
+          <div><dt>Average confidence</dt><dd>${summary.average_confidence.toFixed(1)}%</dd></div>
+          <div><dt>Average latency</dt><dd>${summary.average_latency_ms.toFixed(1)} ms</dd></div>
+          <div><dt>Escalated to cloud</dt><dd>${summary.cloud_percent.toFixed(1)}%</dd></div>
+        </dl>`;
+
+      $('analysisRows').innerHTML = data.beats.length ? data.beats.map(beat => `
+        <tr>
+          <td class="num">${String(beat.index).padStart(2, '0')}</td>
+          <td><span class="pill ${beat.verdict === 'ANOMALY' ? 'anomaly' : 'normal'}">${beat.verdict}</span></td>
+          <td class="num">${beat.confidence_percent.toFixed(1)}%</td>
+          <td>${beat.route}</td>
+          <td class="num">${beat.latency_ms.toFixed(1)} ms</td>
+          <td><span class="pill ${beat.risk.toLowerCase()}">${beat.risk}</span></td>
+        </tr>`).join('') : '<tr><td colspan="6" class="empty">No beat results detected.</td></tr>';
+    }
+
+    async function analyzeImage() {
+      const button = $('analyzeImage');
+      button.disabled = true;
+      button.textContent = 'Analyzing...';
+      try {
+        const name = $('sampleSelect').value;
+        const response = await fetch(`/api/analyze?image=${encodeURIComponent(name)}`);
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || 'Analysis failed');
+        renderAnalysis(data);
+      } catch (error) {
+        alert(error.message);
+      } finally {
+        button.disabled = false;
+        button.textContent = 'Analyze sample';
+      }
+    }
+
+    async function uploadImage(file) {
+      if (!file) return;
+      $('processingList').innerHTML = ['Upload', 'Trace', 'Segmentation', 'Inference', 'Report'].map((title, index) => `
+        <div class="processing-step ${index === 0 ? 'done' : ''}"><strong>${index + 1}. ${title}</strong>${index === 0 ? 'Image received' : 'Processing...'}</div>
+      `).join('');
+      $('plotArea').innerHTML = `<img src="${URL.createObjectURL(file)}" alt="Uploaded ECG image" style="max-height:280px">`;
+      const button = $('chooseUpload');
+      button.disabled = true;
+      button.textContent = 'Processing...';
+      try {
+        const form = new FormData();
+        form.append('image', file);
+        const response = await fetch('/api/upload', {method: 'POST', body: form});
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || 'Upload failed');
+        renderAnalysis(data);
+      } catch (error) {
+        alert(error.message);
+      } finally {
+        button.disabled = false;
+        button.textContent = 'Choose image';
+      }
+    }
+
+    $('runStream').addEventListener('click', runStream);
+    $('runEvaluation').addEventListener('click', runEvaluation);
+    $('analyzeImage').addEventListener('click', analyzeImage);
+    $('chooseUpload').addEventListener('click', () => $('uploadFile').click());
+    $('uploadFile').addEventListener('change', event => uploadImage(event.target.files[0]));
+
+    const uploadZone = $('uploadZone');
+    uploadZone.addEventListener('dragover', event => {
+      event.preventDefault();
+      uploadZone.classList.add('dragging');
+    });
+    uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('dragging'));
+    uploadZone.addEventListener('drop', event => {
+      event.preventDefault();
+      uploadZone.classList.remove('dragging');
+      uploadImage(event.dataTransfer.files[0]);
+    });
+    loadSamples();
+    runEvaluation();
+    startECGCanvas();
+  </script>
+</body>
+</html>
